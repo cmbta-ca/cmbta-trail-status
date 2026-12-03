@@ -162,12 +162,16 @@ async function fetchWidget(path: string): Promise<string> {
   const res = await fetch(TRAILFORKS + path, {
     headers: { "User-Agent": "CMBTA trail status relay (cmbta.ca; info@cmbta.ca)" },
   })
-  if (!res.ok) throw new Error(`Trailforks ${res.status} for ${path}`)
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 120).replace(/\s+/g, " ")
+    throw new Error(`Trailforks HTTP ${res.status} (${res.headers.get("server") || "?"}): ${body}`)
+  }
   return res.text()
 }
 
 export async function buildPayload(fetcher: (path: string) => Promise<string> = fetchWidget) {
   const failedAreas: string[] = []
+  const errors: string[] = []
 
   const lists = await Promise.all(
     AREAS.map(async (area) => {
@@ -176,8 +180,9 @@ export async function buildPayload(fetcher: (path: string) => Promise<string> = 
           `/widgets/trails_status/?rid=${area.id}&activitytype=1&unsanctioned=0&condition=1`,
         )
         return parseTrailList(html, area.name)
-      } catch {
+      } catch (e) {
         failedAreas.push(area.name)
+        errors.push(`${area.name}: ${(e as Error).message}`)
         return [] as Trail[]
       }
     }),
@@ -203,13 +208,14 @@ export async function buildPayload(fetcher: (path: string) => Promise<string> = 
         `/widgets/trailreports/?rid=${REPORTS_REGION}&activitytype=1&d=1&c=1&cl=1&p=0&active=1&count=${REPORTS_COUNT}&officialonly=0&unsanctioned=1&workonly=0`,
       ),
     )
-  } catch {
+  } catch (e) {
     failedAreas.push("Latest reports")
+    errors.push(`Latest reports: ${(e as Error).message}`)
   }
   // Report links point at the report, not the trail, so match those by name.
   reports = reports.filter((r) => !excludedNames.has(r.name.toLowerCase()))
 
-  return { updated: new Date().toISOString(), trails, reports, failed: failedAreas }
+  return { updated: new Date().toISOString(), trails, reports, failed: failedAreas, errors }
 }
 
 export default async (req: Request) => {
