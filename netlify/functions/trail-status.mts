@@ -28,7 +28,6 @@ export const AREAS: { id: number; name: string }[] = [
   { id: 7514, name: "Gibsons" },
   { id: 10349, name: "B&K" },
   { id: 9668, name: "Roberts Creek" },
-  { id: 3318, name: "Coast Gravity Park" },
   { id: 6406, name: "Connor Park" },
   { id: 29832, name: "Kinnikinnick Park" },
   { id: 15380, name: "Porpoise Bay" },
