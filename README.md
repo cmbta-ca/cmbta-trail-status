@@ -2,7 +2,7 @@
 
 Feeds the trail search on [cmbta.ca/trail-conditions](https://www.cmbta.ca/trail-conditions).
 
-Owned by the Coast Mountain Bike Trail Association. Accounts: GitHub org and Netlify team are both owned by info@cmbta.ca. The full plain-language handover is in [HANDOVER.md](HANDOVER.md) and on the CMBTA Google Drive.
+Owned by the Coast Mountain Bike Trail Association. Accounts: GitHub org and Netlify team are both owned by info@cmbta.ca. The full plain-language handover doc (accounts, how to switch this off, other site code) is kept on the CMBTA Google Drive.
 
 ## How it works
 
