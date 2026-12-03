@@ -38,6 +38,15 @@ export const AREAS: { id: number; name: string }[] = [
   { id: 6405, name: "Halfmoon Bay" },
 ]
 
+// Trails to leave out: trails owned by the Sunshine Coast dirt bike group.
+// Trailforks doesn't show the owning association in its public widgets, so
+// this list is kept by hand. Use the end of the trail's Trailforks address,
+// e.g. "103-connector" for trailforks.com/trails/103-connector/.
+// Matching trails are dropped from both "All trails" and "Latest reports".
+export const EXCLUDE: string[] = [
+  // "example-trail-slug",
+]
+
 // The "Latest reports" list uses the whole Southern Sunshine Coast region,
 // the same as the Trailforks widget the page used before.
 export const REPORTS_REGION = 3013
@@ -71,6 +80,12 @@ export type Report = {
   condition: string
   date: string
   note: string
+}
+
+// "https://www.trailforks.com/trails/103-connector/" -> "103-connector"
+function slugOf(url: string): string {
+  const m = url.match(/\/trails\/([^/?#]+)/)
+  return m ? m[1].toLowerCase() : ""
 }
 
 function statusFrom(dotClass: string | undefined): string {
@@ -153,9 +168,15 @@ export async function buildPayload(fetcher: (path: string) => Promise<string> = 
     }),
   )
 
-  // Merge, keeping the first area each trail appears in.
+  // Merge, keeping the first area each trail appears in, and skip excluded trails.
+  const excluded = new Set(EXCLUDE.map((s) => s.toLowerCase().replace(/^\/|\/$/g, "")))
+  const isExcluded = (url: string) => excluded.has(slugOf(url))
   const byUrl = new Map<string, Trail>()
-  for (const list of lists) for (const t of list) if (!byUrl.has(t.url)) byUrl.set(t.url, t)
+  for (const list of lists)
+    for (const t of list) if (!byUrl.has(t.url) && !isExcluded(t.url)) byUrl.set(t.url, t)
+  const excludedNames = new Set(
+    lists.flat().filter((t) => isExcluded(t.url)).map((t) => t.name.toLowerCase()),
+  )
   const trails = [...byUrl.values()].sort((a, b) =>
     a.name.localeCompare(b.name, "en", { numeric: true, sensitivity: "base" }),
   )
@@ -170,6 +191,8 @@ export async function buildPayload(fetcher: (path: string) => Promise<string> = 
   } catch {
     failedAreas.push("Latest reports")
   }
+  // Report links point at the report, not the trail, so match those by name.
+  reports = reports.filter((r) => !excludedNames.has(r.name.toLowerCase()))
 
   return { updated: new Date().toISOString(), trails, reports, failed: failedAreas }
 }

@@ -62,6 +62,8 @@ Trailforks  →  relay on Netlify (GitHub: [ORG NAME]/cmbta-trail-status)  →  
 
 Sprockids, Gibsons, B&K, Roberts Creek, Coast Gravity Park, Connor Park, Kinnikinnick Park, Porpoise Bay, West Sechelt, Sechelt and Halfmoon Bay. That's our area, Gibsons to Halfmoon Bay. Pender Harbour, Kleindale, MiddlePoint and Bowen Island are left out. The "Latest reports" tab uses Trailforks' whole Southern Sunshine Coast region, the same as before.
 
+**Dirt bike trails are left out.** Trails owned by the Sunshine Coast dirt bike group don't appear in either tab. Trailforks doesn't show a trail's owning group publicly, so these are listed by hand in `EXCLUDE` at the top of `netlify/functions/trail-status.mts`, using the end of each trail's Trailforks address (for example `103-connector`). When the dirt bike group adds a trail, add it to that list.
+
 To add or remove an area, edit the `AREAS` list at the top of `netlify/functions/trail-status.mts` on GitHub. Netlify picks up the change in about a minute.
 
 ### Known limits

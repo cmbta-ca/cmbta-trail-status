@@ -3,7 +3,7 @@
 // Run with: npm test
 
 import assert from "node:assert/strict"
-import { parseTrailList, parseReports, buildPayload } from "../netlify/functions/trail-status.mts"
+import { parseTrailList, parseReports, buildPayload, EXCLUDE } from "../netlify/functions/trail-status.mts"
 
 const trailsHtml = `<div class="tfw2"><h3>Roberts Creek</h3><ul class="tfw2-counts">
 <li><span class="tfw2-dot tfw2-dot--open"></span><b>118</b> Open</li></ul>
@@ -59,5 +59,17 @@ assert.ok(p.trails.every((x) => x.area === "Sprockids"), "kept first area")
 assert.equal(p.reports.length, 2)
 assert.deepEqual(p.failed, ["Halfmoon Bay"])
 assert.equal(p.trails[0].name, "1st Step", "sorted A to Z with numbers in order")
+
+// Excluded trails drop out of both lists.
+EXCLUDE.push("103-connector")
+const reportsWithExcluded = reportsHtml.replace("El Dorado<small>", "103 Connector<small>")
+const p2 = await buildPayload(async (path) =>
+  path.includes("trailreports") ? reportsWithExcluded : path.includes("rid=510&") ? trailsHtml : "<div></div>",
+)
+assert.ok(!p2.trails.some((x) => x.name === "103 Connector"), "excluded from All trails")
+assert.equal(p2.trails.length, 4)
+assert.ok(!p2.reports.some((x) => x.name === "103 Connector"), "excluded from Latest reports")
+assert.equal(p2.reports.length, 1)
+EXCLUDE.length = 0
 
 console.log("All parser tests passed", { trails: p.trails.length, reports: p.reports.length, calls })
