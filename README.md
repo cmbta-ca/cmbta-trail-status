@@ -2,6 +2,8 @@
 
 Feeds the trail search on [cmbta.ca/trail-conditions](https://www.cmbta.ca/trail-conditions).
 
+Live relay: https://cmbta-trail-status.netlify.app/api/trail-status (Netlify team: cmbta-admin)
+
 Owned by the Coast Mountain Bike Trail Association. Accounts: GitHub org and Netlify team are both owned by info@cmbta.ca. The full plain-language handover doc (accounts, how to switch this off, other site code) is kept on the CMBTA Google Drive.
 
 ## How it works
