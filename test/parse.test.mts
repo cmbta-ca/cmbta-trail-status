@@ -70,6 +70,6 @@ assert.ok(!p2.trails.some((x) => x.name === "103 Connector"), "excluded from All
 assert.equal(p2.trails.length, 4)
 assert.ok(!p2.reports.some((x) => x.name === "103 Connector"), "excluded from Latest reports")
 assert.equal(p2.reports.length, 1)
-EXCLUDE.length = 0
+EXCLUDE.splice(EXCLUDE.indexOf("103-connector"), 1)
 
 console.log("All parser tests passed", { trails: p.trails.length, reports: p.reports.length, calls })

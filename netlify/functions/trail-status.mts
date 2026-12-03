@@ -43,8 +43,23 @@ export const AREAS: { id: number; name: string }[] = [
 // this list is kept by hand. Use the end of the trail's Trailforks address,
 // e.g. "103-connector" for trailforks.com/trails/103-connector/.
 // Matching trails are dropped from both "All trails" and "Latest reports".
+// List checked Dec 3, 2026: every trail in our areas whose Trailforks "Local
+// Trail Association" is the Sunshine Coast Dirt Bikers Association (67 trails).
 export const EXCLUDE: string[] = [
-  // "example-trail-slug",
+  "atv-trail-550911", "back-door-541708", "bear-935640", "big-pipe", "billy-goat-719215",
+  "boom-down-connector", "boom-down", "bottom-end", "bullseye-534502", "cold-start-loop",
+  "combustion", "connector-534511", "cross-cut-785981", "d-i-n-k-link", "donkey-punch-801547",
+  "dropin-304995", "dynamite-541712", "electric-avenue-821040", "fat-lip-688754", "fat-lip-drop-out",
+  "forbidden-forest-805043", "fuel-line", "get-touit", "green-mile-785978", "hairy-b",
+  "hand-grenade-566155", "hand-grenade-lower", "haul-back", "haywire-534507", "hidden-trail-785979",
+  "hobie", "horseshoe-551470", "in-touit", "joe-bear-534499", "joe-s-diner-532094",
+  "kaboom-940026", "kermit-532064", "kickstarter-546178", "lower-tadpole-532095", "mini-pipe-865957",
+  "miss-piggy-532825", "miss-piggy-access", "montezuma-s-revenge-801561", "moto-up-north", "moto-up",
+  "moto-x", "no-excuses-865951", "nugget-534503", "oversee", "pandora-534498",
+  "pimp-line", "plumer-534504", "premix", "round-1", "second-helping",
+  "see-2020", "short-bus-942646", "short-bus-alt-948329", "skidder-534508", "south-elk-534505",
+  "spark-plug-550397", "spur-541711", "straw-line-lower", "straw-line-upper", "tnt-534732",
+  "trout-lake-rd-bypass", "we-boogie",
 ]
 
 // The "Latest reports" list uses the whole Southern Sunshine Coast region,

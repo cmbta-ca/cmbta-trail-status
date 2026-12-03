@@ -64,6 +64,8 @@ Sprockids, Gibsons, B&K, Roberts Creek, Coast Gravity Park, Connor Park, Kinniki
 
 **Dirt bike trails are left out.** Trails owned by the Sunshine Coast dirt bike group don't appear in either tab. Trailforks doesn't show a trail's owning group publicly, so these are listed by hand in `EXCLUDE` at the top of `netlify/functions/trail-status.mts`, using the end of each trail's Trailforks address (for example `103-connector`). When the dirt bike group adds a trail, add it to that list.
 
+The list was built on Dec 3, 2026 by checking the "Local Trail Association" on all 476 bike trails in our areas while signed in to Trailforks as CMBTA: 323 are CMBTA's, 67 belong to the Sunshine Coast Dirt Bikers Association (left out), 1 belongs to SCUMB, and 85 have no association listed (all kept). It's worth re-checking once a year, or whenever the dirt bike group builds something new.
+
 To add or remove an area, edit the `AREAS` list at the top of `netlify/functions/trail-status.mts` on GitHub. Netlify picks up the change in about a minute.
 
 ### Known limits
