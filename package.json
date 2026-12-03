@@ -1,0 +1,15 @@
+{
+  "name": "cmbta-trail-status",
+  "private": true,
+  "type": "module",
+  "description": "Relay that turns Trailforks trail widgets into a searchable list for the Trail conditions page on cmbta.ca",
+  "scripts": {
+    "test": "node --experimental-strip-types test/parse.test.mts"
+  },
+  "dependencies": {
+    "node-html-parser": "^6.1.13"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^3.0.0"
+  }
+}

@@ -1,0 +1,223 @@
+<!--
+  CMBTA trail search · goes inside the "Trail reports" card in the code block
+  on cmbta.ca/trail-conditions. Replaces the Trailforks "trailreports" widget.
+
+  It reads the list from the relay (RELAY_URL below). If the relay can't be
+  reached, it shows the original Trailforks widget instead, so the page never
+  ends up empty.
+
+  To switch back to the plain Trailforks widget for good: delete this whole
+  snippet and paste back the widget code saved in the comment at the bottom
+  of the code block.
+-->
+<div class="tcs" id="tcs">
+  <div class="tcs-head">
+    <h2 class="tcs-title">Trail reports</h2>
+    <div class="tcs-tabs" role="group" aria-label="Show">
+      <button type="button" class="tcs-tab" data-tab="latest" aria-pressed="true">Latest reports</button>
+      <button type="button" class="tcs-tab" data-tab="all" aria-pressed="false">All trails</button>
+    </div>
+  </div>
+
+  <div class="tcs-search">
+    <label for="tcs-q" class="tcs-sr">Search trails</label>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5D655F" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="tcs-q" type="search" autocomplete="off" placeholder="Search for a trail, like El Dorado">
+    <button type="button" class="tcs-clear" aria-label="Clear search" hidden>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#141A16" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <div class="tcs-meta" aria-live="polite">
+    <span class="tcs-summary">Loading trail reports…</span>
+    <span class="tcs-counts" hidden></span>
+  </div>
+
+  <div class="tcs-list" tabindex="0" aria-label="Trail list"></div>
+
+  <p class="tcs-credit">Trail status and reports from <a href="https://www.trailforks.com/region/southern-sunshine-coast/" target="_blank" rel="noopener">Trailforks</a>, updated every 15 minutes.</p>
+</div>
+
+<style>
+.tcs{font-family:Inter,system-ui,sans-serif;color:#141A16}
+.tcs [hidden]{display:none!important}
+.tcs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tcs-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.tcs .tcs-title{margin:0;font-family:'Alfa Slab One',Georgia,serif;font-weight:400;font-size:22px;line-height:1.2}
+.tcs-tabs{display:inline-flex;background:#F3F1EA;border-radius:999px;padding:4px;gap:4px}
+.tcs-tab{min-height:40px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:#141A16;font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
+.tcs-tab[aria-pressed="true"]{background:#141A16;color:#fff}
+.tcs-search{position:relative;margin-bottom:12px}
+.tcs-search>svg{position:absolute;left:14px;top:50%;transform:translateY(-50%)}
+.tcs-search input{width:100%;box-sizing:border-box;height:46px;padding:0 48px 0 42px;border:1px solid #C4D0C4;border-radius:999px;font:16px Inter,system-ui,sans-serif;color:#141A16;background:#FBFAF6;-webkit-appearance:none}
+.tcs-search input:focus{outline:2px solid #C2410C;outline-offset:1px}
+.tcs-search input::-webkit-search-cancel-button{display:none}
+.tcs-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:999px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.tcs-clear:hover{background:#E7E4DA}
+.tcs-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:#5D655F;margin-bottom:8px}
+.tcs-counts{display:flex;flex-wrap:wrap;gap:14px}
+.tcs-count{display:inline-flex;align-items:center;gap:6px}
+.tcs-list{border-top:1px solid #E3E8E2;max-height:560px;overflow-y:auto}
+.tcs-row{display:flex;gap:12px;padding:12px 8px;border-bottom:1px solid #EEF1ED;color:inherit;text-decoration:none}
+a.tcs-row:hover{background:#F3F1EA}
+.tcs-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px}
+.tcs-dot.open{background:#2E8540}.tcs-dot.caution{background:#E3B505}.tcs-dot.warning{background:#E0640F}.tcs-dot.closed{background:#B42318}.tcs-dot.unknown{background:#9AA39C}
+.tcs-body{flex:1 1 auto;min-width:0}
+.tcs-top{display:flex;justify-content:space-between;gap:12px}
+.tcs-name{font-weight:600;font-size:15px}
+.tcs-date{flex:none;font-size:13px;color:#5D655F}
+.tcs-sub{font-size:12px;color:#5D655F;margin-top:2px}
+.tcs-note{font-size:14px;line-height:1.5;margin-top:6px}
+.tcs-empty{padding:28px 8px;text-align:center;font-size:14px;color:#5D655F;line-height:1.6}
+.tcs-empty button{margin-top:12px;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#C2410C;color:#fff;font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
+.tcs-credit{margin:12px 0 0;font-size:12px;color:#5D655F}
+.tcs-credit a,.tcs-empty a{color:#C2410C}
+</style>
+
+<script>
+(function () {
+  // Address of the relay on Netlify (cmbta-admin team).
+  var RELAY_URL = "https://cmbta-trail-status.netlify.app/api/trail-status";
+  var MAP_URL = "https://www.trailforks.com/region/southern-sunshine-coast/";
+  // Shown if the relay is down: the same Trailforks widget the page used before.
+  var FALLBACK_SRC = "https://www.trailforks.com/widgets/trailreports/?rid=3013&w=100%25&h=640px&activitytype=1&d=1&c=1&cl=1&p=0&active=1&count=15&officialonly=0&unsanctioned=1&workonly=0";
+
+  var LABEL = { open: "Open", caution: "Caution", warning: "Warning", closed: "Closed", unknown: "Unknown" };
+
+  var box = document.getElementById("tcs");
+  if (!box) return;
+  var input = box.querySelector("#tcs-q");
+  var clearBtn = box.querySelector(".tcs-clear");
+  var list = box.querySelector(".tcs-list");
+  var summary = box.querySelector(".tcs-summary");
+  var counts = box.querySelector(".tcs-counts");
+  var tabs = box.querySelectorAll(".tcs-tab");
+
+  var data = null;
+  var tab = "latest";
+
+  // Search ignores capitals, punctuation and spaces: "eldo", "El-Dorado" and
+  // "el dorado" all find El Dorado.
+  function key(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+
+  // Build elements with textContent only, never innerHTML, so nothing from
+  // Trailforks can run as code on our site.
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function row(item, isReport) {
+    var r = el("a", "tcs-row");
+    r.href = item.url; r.target = "_blank"; r.rel = "noopener";
+    var dot = el("span", "tcs-dot " + (LABEL[item.status] ? item.status : "unknown"));
+    dot.setAttribute("aria-hidden", "true");
+    var body = el("div", "tcs-body");
+    var top = el("div", "tcs-top");
+    top.appendChild(el("span", "tcs-name", item.name));
+    top.appendChild(el("span", "tcs-date", item.date || (isReport ? "" : "No reports yet")));
+    body.appendChild(top);
+    var bits = [LABEL[item.status] || "Unknown"];
+    if (item.condition) bits.push(item.condition);
+    if (!isReport && item.area) bits.push(item.area);
+    body.appendChild(el("div", "tcs-sub", bits.join(" · ")));
+    if (isReport && item.note) body.appendChild(el("div", "tcs-note", item.note));
+    r.appendChild(dot); r.appendChild(body);
+    return r;
+  }
+
+  function empty(text, withAllButton) {
+    var d = el("div", "tcs-empty", text);
+    if (withAllButton) {
+      d.appendChild(document.createElement("br"));
+      var b = el("button", null, "Check it in All trails");
+      b.type = "button";
+      b.addEventListener("click", function () { setTab("all"); });
+      d.appendChild(b);
+    } else {
+      d.appendChild(document.createTextNode(" Check the spelling, or find it on the "));
+      var a = el("a", null, "Trailforks map"); a.href = MAP_URL; a.target = "_blank"; a.rel = "noopener";
+      d.appendChild(a);
+      d.appendChild(document.createTextNode("."));
+    }
+    return d;
+  }
+
+  function render() {
+    if (!data) return;
+    var q = input.value;
+    var needle = key(q);
+    clearBtn.hidden = !q;
+    list.textContent = "";
+    var source = tab === "latest" ? data.reports : data.trails;
+    var shown = needle ? source.filter(function (t) { return key(t.name).indexOf(needle) !== -1; }) : source;
+
+    if (tab === "latest") {
+      counts.hidden = true;
+      summary.textContent = needle
+        ? "Showing " + shown.length + " of the " + source.length + " latest reports"
+        : "The " + source.length + " latest reports, newest first";
+      shown.forEach(function (t) { list.appendChild(row(t, true)); });
+      if (!shown.length) list.appendChild(empty("No recent reports for “" + q + "”.", true));
+    } else {
+      summary.textContent = needle
+        ? "Showing " + shown.length + " of " + source.length + " trails"
+        : source.length + " trails";
+      counts.hidden = false;
+      counts.textContent = "";
+      ["open", "caution", "warning", "closed"].forEach(function (s) {
+        var n = shown.filter(function (t) { return t.status === s; }).length;
+        var c = el("span", "tcs-count");
+        var d = el("span", "tcs-dot " + s); d.style.marginTop = "0"; d.setAttribute("aria-hidden", "true");
+        c.appendChild(d); c.appendChild(document.createTextNode(n + " " + LABEL[s]));
+        counts.appendChild(c);
+      });
+      shown.forEach(function (t) { list.appendChild(row(t, false)); });
+      if (!shown.length) list.appendChild(empty("No trail matches “" + q + "”.", false));
+    }
+  }
+
+  function setTab(name) {
+    tab = name;
+    tabs.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-tab") === name)); });
+    render();
+  }
+
+  function fallback() {
+    // Relay unreachable: hide the search and show the plain Trailforks widget.
+    box.querySelector(".tcs-tabs").hidden = true;
+    box.querySelector(".tcs-search").hidden = true;
+    box.querySelector(".tcs-meta").hidden = true;
+    box.querySelector(".tcs-credit").hidden = true;
+    list.style.maxHeight = "none";
+    list.style.borderTop = "0";
+    list.textContent = "";
+    var f = document.createElement("iframe");
+    f.src = FALLBACK_SRC;
+    f.title = "Latest trail reports from Trailforks";
+    f.style.cssText = "width:100%;height:640px;border:0";
+    f.loading = "lazy";
+    list.appendChild(f);
+  }
+
+  tabs.forEach(function (b) { b.addEventListener("click", function () { setTab(b.getAttribute("data-tab")); }); });
+  input.addEventListener("input", render);
+  clearBtn.addEventListener("click", function () { input.value = ""; render(); input.focus(); });
+
+  var done = false;
+  var timer = setTimeout(function () { if (!done) { done = true; fallback(); } }, 8000);
+
+  fetch(RELAY_URL)
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (json) {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      if (!json || (!json.trails.length && !json.reports.length)) return fallback();
+      data = json;
+      render();
+    })
+    .catch(function () { if (!done) { done = true; clearTimeout(timer); fallback(); } });
+})();
+</script>

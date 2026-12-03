@@ -1,0 +1,7 @@
+# Netlify settings for the CMBTA trail status relay.
+# There is no website build. "public" holds one small info page, and the
+# relay itself lives in netlify/functions.
+
+[build]
+  publish = "public"
+  functions = "netlify/functions"

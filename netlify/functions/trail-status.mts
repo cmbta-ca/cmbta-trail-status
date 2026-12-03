@@ -1,0 +1,201 @@
+// CMBTA trail status relay
+//
+// What it does: fetches Trailforks' public trail widgets for each CMBTA riding
+// area, reads the trail names and statuses out of them, and returns one JSON
+// list that the Trail conditions page on cmbta.ca can search.
+//
+// Why it exists: browsers block cmbta.ca from reading trailforks.com directly.
+// Trailforks' widget docs allow loading widget HTML from a server, so this
+// function does that and adds a header that lets cmbta.ca read the result.
+//
+// Served at: https://<netlify-site>/api/trail-status
+// Results are cached by Netlify for 15 minutes, so Trailforks is only asked
+// a few times an hour no matter how many people open the page.
+
+import type { Config } from "@netlify/functions"
+import { parse } from "node-html-parser"
+
+// ---- Settings you might change -------------------------------------------
+
+// Riding areas, as Trailforks region IDs. Each trail is filed under the FIRST
+// area in this list that contains it, so smaller areas come before the bigger
+// areas that contain them. Trailforks lists at most 200 trails per area, which
+// is why we ask for the sub-areas instead of the whole Sunshine Coast.
+// To find an ID: trailforks.com/widgets › Trails Status List › choose a region,
+// and read rid=... from the widget code.
+export const AREAS: { id: number; name: string }[] = [
+  { id: 510, name: "Sprockids" },
+  { id: 7514, name: "Gibsons" },
+  { id: 10349, name: "B&K" },
+  { id: 9668, name: "Roberts Creek" },
+  { id: 3318, name: "Coast Gravity Park" },
+  { id: 6406, name: "Connor Park" },
+  { id: 29832, name: "Kinnikinnick Park" },
+  { id: 15380, name: "Porpoise Bay" },
+  { id: 1719, name: "West Sechelt" },
+  { id: 3317, name: "Sechelt" }, // trails in Sechelt but not in a sub-area above
+  { id: 6628, name: "Halfmoon Bay" },
+  { id: 6405, name: "Halfmoon Bay" },
+]
+
+// The "Latest reports" list uses the whole Southern Sunshine Coast region,
+// the same as the Trailforks widget the page used before.
+export const REPORTS_REGION = 3013
+export const REPORTS_COUNT = 15
+
+const CACHE_SECONDS = 15 * 60
+const TRAILFORKS = "https://www.trailforks.com"
+
+// --------------------------------------------------------------------------
+
+const STATUS: Record<string, string> = {
+  open: "open",
+  minor: "caution",
+  major: "warning",
+  closed: "closed",
+}
+
+export type Trail = {
+  name: string
+  url: string
+  status: string
+  condition: string
+  date: string
+  area: string
+}
+
+export type Report = {
+  name: string
+  url: string
+  status: string
+  condition: string
+  date: string
+  note: string
+}
+
+function statusFrom(dotClass: string | undefined): string {
+  const m = (dotClass || "").match(/tfw2-dot--(\w+)/)
+  return (m && STATUS[m[1]]) || "unknown"
+}
+
+// "Wet · Nov 8, 2026" -> condition "Wet", date "Nov 8, 2026"
+// "Apr 30, 2026" -> no condition. "" -> neither.
+function splitAge(age: string): { condition: string; date: string } {
+  const parts = age.split("·").map((s) => s.trim()).filter(Boolean)
+  if (parts.length >= 2) return { condition: parts[0], date: parts.slice(1).join(" · ") }
+  if (parts.length === 1) {
+    const looksLikeDate = /\d|ago|today|yesterday/i.test(parts[0])
+    return looksLikeDate ? { condition: "", date: parts[0] } : { condition: parts[0], date: "" }
+  }
+  return { condition: "", date: "" }
+}
+
+export function parseTrailList(html: string, area: string): Trail[] {
+  const root = parse(html)
+  return root.querySelectorAll('a[href*="/trails/"]').map((a) => {
+    const href = a.getAttribute("href") || ""
+    const { condition, date } = splitAge(a.querySelector(".tfw2-age")?.text.trim() || "")
+    return {
+      name: (a.querySelector(".tfw2-name")?.text || a.text).trim(),
+      url: new URL(href, TRAILFORKS).toString(),
+      status: statusFrom(a.querySelector(".tfw2-dot")?.getAttribute("class")),
+      condition,
+      date,
+      area,
+    }
+  })
+}
+
+export function parseReports(html: string): Report[] {
+  const root = parse(html)
+  return root.querySelectorAll("ul.tfw2-list > li").flatMap((li) => {
+    const a = li.querySelector('a[href*="/report/"]')
+    if (!a) return []
+    const nameEl = a.querySelector(".tfw2-name")
+    const small = nameEl?.querySelector("small")
+    // <small>Open · [icon] Ideal</small> -> condition "Ideal"
+    const smallParts = (small?.text || "").split("·").map((s) => s.trim())
+    const condition = smallParts.length > 1 ? smallParts[smallParts.length - 1] : ""
+    small?.remove()
+    return [{
+      name: (nameEl?.text || "").trim(),
+      url: new URL(a.getAttribute("href") || "", TRAILFORKS).toString(),
+      status: statusFrom(a.querySelector(".tfw2-dot")?.getAttribute("class")),
+      condition,
+      date: (a.querySelector(".tfw2-age")?.text || "").trim(),
+      note: (li.querySelector(".tfw2-text")?.text || "").trim(),
+    }]
+  })
+}
+
+async function fetchWidget(path: string): Promise<string> {
+  const res = await fetch(TRAILFORKS + path, {
+    headers: { "User-Agent": "CMBTA trail status relay (cmbta.ca; info@cmbta.ca)" },
+  })
+  if (!res.ok) throw new Error(`Trailforks ${res.status} for ${path}`)
+  return res.text()
+}
+
+export async function buildPayload(fetcher: (path: string) => Promise<string> = fetchWidget) {
+  const failedAreas: string[] = []
+
+  const lists = await Promise.all(
+    AREAS.map(async (area) => {
+      try {
+        const html = await fetcher(
+          `/widgets/trails_status/?rid=${area.id}&activitytype=1&unsanctioned=0&condition=1`,
+        )
+        return parseTrailList(html, area.name)
+      } catch {
+        failedAreas.push(area.name)
+        return [] as Trail[]
+      }
+    }),
+  )
+
+  // Merge, keeping the first area each trail appears in.
+  const byUrl = new Map<string, Trail>()
+  for (const list of lists) for (const t of list) if (!byUrl.has(t.url)) byUrl.set(t.url, t)
+  const trails = [...byUrl.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, "en", { numeric: true, sensitivity: "base" }),
+  )
+
+  let reports: Report[] = []
+  try {
+    reports = parseReports(
+      await fetcher(
+        `/widgets/trailreports/?rid=${REPORTS_REGION}&activitytype=1&d=1&c=1&cl=1&p=0&active=1&count=${REPORTS_COUNT}&officialonly=0&unsanctioned=1&workonly=0`,
+      ),
+    )
+  } catch {
+    failedAreas.push("Latest reports")
+  }
+
+  return { updated: new Date().toISOString(), trails, reports, failed: failedAreas }
+}
+
+export default async (req: Request) => {
+  const payload = await buildPayload()
+  const nothing = payload.trails.length === 0 && payload.reports.length === 0
+
+  return new Response(JSON.stringify(payload), {
+    status: nothing ? 502 : 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      // The data is public trail info, so any site may read it.
+      // This is what lets the cmbta.ca page use it.
+      "Access-Control-Allow-Origin": "*",
+      // Browsers keep it for 5 minutes; Netlify's CDN keeps it for 15 and
+      // serves the old copy for up to an hour if Trailforks is slow or down.
+      "Cache-Control": "public, max-age=300",
+      "Netlify-CDN-Cache-Control": nothing
+        ? "no-store"
+        : `public, durable, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=3600`,
+    },
+  })
+}
+
+export const config: Config = {
+  path: "/api/trail-status",
+  method: ["GET"],
+}
